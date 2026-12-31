@@ -83,7 +83,7 @@ Token input is hidden. The token is passed to Python through the `NORDVPN_TOKEN`
 
 ## Troubleshooting
 
-On macOS, `CERTIFICATE_VERIFY_FAILED` / `unable to get local issuer certificate` usually means the Python install is missing CA certificates. Use Homebrew Python, or run the python.org **Install Certificates** command. The script keeps TLS verification enabled.
+On macOS, `CERTIFICATE_VERIFY_FAILED` usually means the Python install is missing CA certificates. python.org builds often ship an empty OpenSSL store, so the generator loads the system bundle at `/etc/ssl/cert.pem` when that happens. TLS verification stays enabled. If a request still fails, run the python.org **Install Certificates** command or use Homebrew Python.
 
 ## License
 

@@ -1,4 +1,5 @@
 import os
+import ssl
 import sys
 import urllib.error
 import urllib.parse
@@ -12,6 +13,11 @@ REQUEST_TIMEOUT_SECONDS = 30
 SSL_FAILURE_MARKERS = (
     "CERTIFICATE_VERIFY_FAILED",
     "unable to get local issuer certificate",
+)
+SYSTEM_CA_FILES = (
+    "/etc/ssl/cert.pem",
+    "/etc/ssl/certs/ca-certificates.crt",
+    "/etc/pki/tls/certs/ca-bundle.crt",
 )
 
 credentials_url = "https://api.nordvpn.com/v1/users/services/credentials"
@@ -88,15 +94,35 @@ def format_url_error(error):
     message = f"Failed to fetch data: {reason}"
     reason_text = str(reason)
     if any(marker in reason_text for marker in SSL_FAILURE_MARKERS):
-        message += " The local Python install may be missing CA certificates."
+        message += (
+            " The local Python install may be missing CA certificates. "
+            "On macOS python.org builds, run Install Certificates.command."
+        )
     return message
+
+
+def create_ssl_context():
+    context = ssl.create_default_context()
+    if context.cert_store_stats().get("x509_ca", 0) > 0:
+        return context
+
+    for cafile in SYSTEM_CA_FILES:
+        try:
+            context.load_verify_locations(cafile=cafile)
+        except (OSError, ssl.SSLError):
+            continue
+        if context.cert_store_stats().get("x509_ca", 0) > 0:
+            break
+    return context
 
 
 def fetch_data(url, headers):
     request = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(
-            request, timeout=REQUEST_TIMEOUT_SECONDS
+            request,
+            timeout=REQUEST_TIMEOUT_SECONDS,
+            context=create_ssl_context(),
         ) as response:
             data = response.read()
             return json.loads(data.decode())

@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import ssl
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -219,6 +220,37 @@ class HttpErrorFormattingTests(unittest.TestCase):
         self.assertIn("CA", message)
 
 
+class SslContextTests(unittest.TestCase):
+    def test_empty_ca_store_loads_system_certificates_without_disabling_verify(self):
+        empty = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        empty.verify_mode = ssl.CERT_REQUIRED
+        empty.check_hostname = True
+        self.assertEqual(empty.cert_store_stats()["x509_ca"], 0)
+
+        system_ca_files = [
+            path
+            for path in generate_config.SYSTEM_CA_FILES
+            if os.path.isfile(path)
+        ]
+        if not system_ca_files:
+            self.skipTest("No system CA bundle is available")
+
+        with patch(
+            "generate_config.ssl.create_default_context", return_value=empty
+        ):
+            context = generate_config.create_ssl_context()
+
+        self.assertGreater(context.cert_store_stats()["x509_ca"], 0)
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(context.check_hostname)
+
+    def test_default_context_keeps_tls_verification_enabled(self):
+        context = generate_config.create_ssl_context()
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(context.check_hostname)
+        self.assertNotEqual(context.verify_mode, ssl.CERT_NONE)
+
+
 class FetchDataTests(unittest.TestCase):
     def test_urlopen_uses_30_second_timeout(self):
         response = MagicMock()
@@ -238,6 +270,23 @@ class FetchDataTests(unittest.TestCase):
         if timeout is None and len(_args) > 1:
             timeout = _args[1]
         self.assertEqual(timeout, 30)
+
+    def test_urlopen_uses_verifying_ssl_context(self):
+        response = MagicMock()
+        response.read.return_value = json.dumps({"ok": True}).encode()
+        response.__enter__.return_value = response
+        response.__exit__.return_value = False
+
+        with patch(
+            "generate_config.urllib.request.urlopen", return_value=response
+        ) as urlopen:
+            generate_config.fetch_data("https://example.invalid", {})
+
+        _args, kwargs = urlopen.call_args
+        context = kwargs.get("context")
+        self.assertIsNotNone(context)
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(context.check_hostname)
 
     def test_http_error_terminates_with_status_and_message(self):
         error = _http_error(

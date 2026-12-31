@@ -1,10 +1,19 @@
 import sys
+import urllib.parse
 import urllib.request
 import json
 import base64
 
 credentials_url = "https://api.nordvpn.com/v1/users/services/credentials"
-recommendations_url = r"https://api.nordvpn.com/v1/servers/recommendations?filters\[servers_technologies\]\[identifier\]=wireguard_udp&limit=1"
+recommendations_url = (
+    "https://api.nordvpn.com/v1/servers/recommendations?"
+    + urllib.parse.urlencode(
+        {
+            "filters[servers_technologies][identifier]": "wireguard_udp",
+            "limit": "1",
+        }
+    )
+)
 config_template_path = "wireguard_config.template"
 output_config_path = "wg0.conf"
 

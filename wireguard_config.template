@@ -1,9 +1,11 @@
 [Interface]
 Address = 10.5.0.2/32
 PrivateKey = {private_key}
-DNS = 1.1.1.1
+DNS = 103.86.96.100, 103.86.99.100
+MTU = 1420
 
 [Peer]
 PublicKey = {public_key}
 Endpoint = {server_ip}:51820
-AllowedIPs = 0.0.0.0/0
+AllowedIPs = 0.0.0.0/0, ::/0
+PersistentKeepalive = 25

@@ -2,6 +2,9 @@
 
 set -e
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
+
 if command -v python3 &>/dev/null; then
     PYTHON_CMD="python3"
 elif command -v python &>/dev/null; then
@@ -22,7 +25,7 @@ fi
 
 echo "Found Python 3 installation: $($PYTHON_CMD --version)"
 
-clear
+clear || true
 echo "Please enter your NordVPN API token (you can get it from https://my.nordaccount.com/dashboard/nordvpn/access-tokens/):"
 read -rs token
 echo
@@ -32,7 +35,7 @@ if [ -z "$token" ]; then
     exit 1
 fi
 
-if ! NORDVPN_TOKEN="$token" "$PYTHON_CMD" generate_config.py; then
+if ! NORDVPN_TOKEN="$token" "$PYTHON_CMD" "$SCRIPT_DIR/generate_config.py"; then
     unset token
     echo "ERROR: Configuration generation failed"
     exit 1

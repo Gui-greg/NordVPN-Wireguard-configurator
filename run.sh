@@ -24,14 +24,17 @@ echo "Found Python 3 installation: $($PYTHON_CMD --version)"
 
 clear
 echo "Please enter your NordVPN API token (you can get it from https://my.nordaccount.com/dashboard/nordvpn/access-tokens/):"
-read -r token
+read -rs token
+echo
 
 if [ -z "$token" ]; then
     echo "ERROR: Token cannot be empty"
     exit 1
 fi
 
-if ! "$PYTHON_CMD" generate_config.py "$token"; then
+if ! NORDVPN_TOKEN="$token" "$PYTHON_CMD" generate_config.py; then
+    unset token
     echo "ERROR: Configuration generation failed"
     exit 1
 fi
+unset token
